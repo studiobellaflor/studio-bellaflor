@@ -1,1 +1,162 @@
-{% extends "base.html" %}{% block content %}<header><div><small class="eyebrow">MATERIAIS DO STUDIO</small><h1>Estoque</h1><p>Controle seus produtos e materiais de trabalho.</p></div></header><section class="panel"><h2>Cadastrar produto</h2><form class="form-grid" method="post"><div><label>Produto</label><input name="name" required></div><div><label>Quantidade inicial</label><input type="number" name="quantity" min="0" value="0"></div><div><label>Alerta mínimo</label><input type="number" name="minimum" min="0" value="1"></div><div><label>Unidade</label><input name="unit" value="unidade"></div><div><label>Custo unitário (R$)</label><input type="number" name="cost" min="0" step=".01" value="0"></div><button>Cadastrar produto</button></form></section><section class="panel"><h2>Produtos cadastrados</h2>{% if products %}<div class="table-wrap"><table><tr><th>PRODUTO</th><th>QUANTIDADE</th><th>CUSTO UNITÁRIO</th><th>ESTOQUE</th><th>AJUSTAR</th></tr>{% for p in products %}<tr><td>{{p.name}}</td><td>{{p.quantity}} {{p.unit}}</td><td>{{p.cost|brl}}</td><td><span class="pill {% if p.quantity<=p.minimum %}warning{% endif %}">{{"Estoque baixo" if p.quantity<=p.minimum else "Normal"}}</span></td><td><form class="inline" method="post" action="/estoque/{{p.id}}/adjust"><input type="number" name="delta" value="1" style="width:75px"><button class="secondary">Aplicar +/-</button></form></td></tr>{% endfor %}</table></div>{% else %}<div class="empty">Nenhum produto cadastrado.</div>{% endif %}</section>{% endblock %}
+
+{% extends "base.html" %}
+{% block content %}
+
+<header>
+  <div>
+    <small class="eyebrow">MATERIAIS DO STUDIO</small>
+    <h1>Estoque</h1>
+    <p>Controle seus produtos, consumo e materiais de trabalho.</p>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>Cadastrar produto</h2>
+
+  <form class="form-grid" method="post">
+    <div>
+      <label>Produto</label>
+      <input name="name" required>
+    </div>
+
+    <div>
+      <label>Quantidade inicial</label>
+      <input type="number" name="quantity" min="0" step="1" value="0" required>
+    </div>
+
+    <div>
+      <label>Alerta mínimo</label>
+      <input type="number" name="minimum" min="0" step="1" value="1" required>
+    </div>
+
+    <div>
+      <label>Unidade</label>
+      <input name="unit" value="unidade">
+    </div>
+
+    <div>
+      <label>Custo unitário (R$)</label>
+      <input type="number" name="cost" min="0" step=".01" value="0">
+    </div>
+
+    <button>Cadastrar produto</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Produtos cadastrados</h2>
+
+  {% if products %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>PRODUTO</th>
+        <th>QUANTIDADE</th>
+        <th>CUSTO UNITÁRIO</th>
+        <th>ESTOQUE</th>
+        <th>AJUSTAR</th>
+        <th>BAIXA</th>
+      </tr>
+
+      {% for p in products %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ p.quantity }} {{ p.unit }}</td>
+        <td>{{ p.cost|brl }}</td>
+
+        <td>
+          <span class="pill {% if p.quantity <= p.minimum %}warning{% endif %}">
+            {{ "Estoque baixo" if p.quantity <= p.minimum else "Normal" }}
+          </span>
+        </td>
+
+        <td>
+          <form class="inline" method="post" action="/estoque/{{ p.id }}/adjust">
+            <input type="number" name="delta" value="1" style="width:75px" step="1" required>
+            <button class="secondary">Aplicar +/-</button>
+          </form>
+        </td>
+
+        <td>
+          <form class="inline" method="post" action="/estoque/{{ p.id }}/exit">
+            <input
+              type="number"
+              name="quantity"
+              min="1"
+              max="{{ p.quantity }}"
+              value="1"
+              style="width:70px"
+              required
+            >
+
+            <input
+              type="text"
+              name="reason"
+              placeholder="Motivo (opcional)"
+              style="width:145px"
+            >
+
+            <button class="secondary" {% if p.quantity <= 0 %}disabled{% endif %}>
+              Dar baixa
+            </button>
+          </form>
+
+          <form
+            method="post"
+            action="/estoque/{{ p.id }}/empty"
+            style="margin-top:7px"
+            onsubmit="return confirm('Marcar {{ p.name|e }} como produto acabado e zerar o estoque?')"
+          >
+            <button class="secondary" {% if p.quantity <= 0 %}disabled{% endif %}>
+              Produto acabou
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% else %}
+  <div class="empty">Nenhum produto cadastrado.</div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Histórico de saídas</h2>
+      <p>
+        Últimas 100 baixas registradas.
+        Essas saídas não geram lançamentos no financeiro.
+      </p>
+    </div>
+  </div>
+
+  {% if exits %}
+  <div class="table-wrap">
+    <table>
+      <tr>
+        <th>DATA E HORA</th>
+        <th>PRODUTO</th>
+        <th>QUANTIDADE</th>
+        <th>MOTIVO</th>
+      </tr>
+
+      {% for item in exits %}
+      <tr>
+        <td>{{ item.happened_at.strftime("%d/%m/%Y %H:%M") }}</td>
+        <td>{{ item.product.name }}</td>
+        <td>{{ item.quantity }} {{ item.product.unit }}</td>
+        <td>{{ item.reason }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% else %}
+  <div class="empty">Nenhuma saída de estoque registrada ainda.</div>
+  {% endif %}
+</section>
+
+{% endblock %}
